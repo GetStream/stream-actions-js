@@ -1,0 +1,40 @@
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 4
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The CycloneDX tools that the sbom action runs. Every SDK that uses the action
+  # gets an update once its pinned commit of this repository is bumped.
+  - package-ecosystem: npm
+    directory: /sbom
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 4
+    groups:
+      cyclonedx:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+      include: scope
+
+  # The test projects only need the versions they pin.
+  - package-ecosystem: npm
+    directories:
+      - /test/npm
+      - /test/yarn1
+      - /test/yarn4
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
