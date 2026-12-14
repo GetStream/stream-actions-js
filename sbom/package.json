@@ -1,0 +1,9 @@
+{
+  "name": "stream-actions-js-sbom",
+  "private": true,
+  "description": "The CycloneDX tools the sbom action runs, locked so that every run uses the same reviewed versions.",
+  "dependencies": {
+    "@cyclonedx/cyclonedx-npm": "7.0.1",
+    "@cyclonedx/yarn-plugin-cyclonedx": "3.4.0"
+  }
+}

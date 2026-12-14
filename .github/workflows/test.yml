@@ -1,0 +1,60 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    name: SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # The Yarn 2+ path reads the installed project. Corepack installs the Yarn
+      # version that the test project's packageManager names.
+      - name: Install the Yarn 4 test project
+        working-directory: test/yarn4
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Generate the SBOMs
+        id: sbom
+        uses: ./sbom
+        with:
+          packages: |
+            test/npm
+            test/yarn1
+            test/yarn4
+
+      # Each test project has one dependency, ms, and one devDependency,
+      # is-number, which must stay out of the SBOM.
+      - name: Check the SBOMs
+        env:
+          DIR: ${{ steps.sbom.outputs.directory }}
+        run: |
+          set -euo pipefail
+          for kind in npm yarn1 yarn4; do
+            file="$DIR/sbom-test-$kind-1.0.0.cdx.json"
+            node -e '
+              const [file, kind] = process.argv.slice(1), bom = require(file)
+              const names = (bom.components ?? []).map(c => `${c.name}@${c.version}`)
+              const fail = message => { console.error(`::error::${kind}: ${message}`); process.exit(1) }
+              if (bom.bomFormat !== "CycloneDX" || bom.specVersion !== "1.6") fail("not a CycloneDX 1.6 document")
+              if (bom.metadata.component.version !== "1.0.0") fail("wrong root component version")
+              if (names.join() !== "ms@2.1.3") fail(`expected only ms@2.1.3, got ${names.join(", ") || "nothing"}`)
+              console.log(`${kind}: ${names.join(", ")}`)' "$file" "$kind"
+          done
+          test "$(wc -l < "$DIR/files.txt")" -eq 3

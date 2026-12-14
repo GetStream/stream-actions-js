@@ -1,0 +1,60 @@
+name: SBOM
+description: >
+  Writes a CycloneDX 1.6 SBOM of what each given npm package ships: its
+  production dependencies at the locked versions. Node.js 20.18 or later must
+  be set up first, and for a Yarn 2+ project the dependencies installed.
+
+inputs:
+  packages:
+    description: >
+      The package directories, one per line. Each gets
+      `<package name without its scope>-<version>.cdx.json`, named after its
+      package.json, so set the released version there first.
+    required: false
+    default: .
+  output:
+    description: The directory to write the files to. Empty means `$RUNNER_TEMP/sbom`.
+    required: false
+    default: ""
+
+outputs:
+  directory:
+    description: >
+      The directory holding the SBOM files, and `files.txt`, which lists them as
+      `<package name> <file>` lines, one per package, in the order given.
+    value: ${{ steps.sbom.outputs.directory }}
+
+runs:
+  using: composite
+  steps:
+    # From the lockfile next to this file, so every run uses the same reviewed
+    # versions of the CycloneDX tools and of everything they depend on.
+    - name: Install the CycloneDX tools
+      shell: bash
+      env:
+        TOOLS: ${{ github.action_path }}
+      run: npm ci --prefix "$TOOLS" --ignore-scripts --no-audit --no-fund --loglevel error
+
+    - name: Generate the SBOM
+      id: sbom
+      shell: bash
+      env:
+        SBOM_TOOLS: ${{ github.action_path }}
+        PACKAGES: ${{ inputs.packages }}
+        OUTPUT: ${{ inputs.output }}
+      run: |
+        set -euo pipefail
+        export SBOM_OUTPUT="${OUTPUT:-$RUNNER_TEMP/sbom}"
+        # A loop rather than mapfile, which the bash on macOS runners lacks.
+        packages=()
+        while IFS= read -r line; do
+          line="${line#"${line%%[![:space:]]*}"}"
+          line="${line%"${line##*[![:space:]]}"}"
+          [ -n "$line" ] && packages+=("$line")
+        done <<<"$PACKAGES"
+        if [ "${#packages[@]}" -eq 0 ]; then
+          echo "::error::No package directory given."
+          exit 1
+        fi
+        "$SBOM_TOOLS/generate.sh" "${packages[@]}"
+        echo "directory=$SBOM_OUTPUT" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,12 @@
+{
+  "name": "@stream-io/sbom-test-yarn4",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "ms": "2.1.3"
+  },
+  "devDependencies": {
+    "is-number": "7.0.0"
+  },
+  "packageManager": "yarn@4.18.0"
+}
